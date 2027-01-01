@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>東京の天気</title>
+<style>
+:root{color-scheme:light;--ink:#222;--sub:#777;--line:#e8e8e8;--rain:#2b6cb0;--hot:#c2410c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#fff;color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;padding:16px;font-variant-numeric:tabular-nums}
+main{max-width:560px;margin:0 auto}
+h1{font-size:14px;font-weight:600}
+#today{display:flex;align-items:center;gap:16px;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.icon{font-size:44px}
+.temp{font-size:40px;font-weight:300}
+.info{font-size:13px;line-height:1.7;color:var(--sub)}
+#week{list-style:none;display:grid;grid-template-columns:repeat(7,1fr);padding-top:12px;text-align:center;font-size:12px;line-height:1.9}
+#week b{display:block;font-size:20px;font-weight:400}
+.hi{color:var(--hot)}.lo,.pop{color:var(--rain)}
+footer{margin-top:10px;font-size:10px;color:var(--sub);text-align:right}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<h1>東京の天気</h1>
+<div id="today">読み込み中…</div>
+<ul id="week"></ul>
+<footer id="foot"><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></footer>
+</main>
+<script>
+const URL_ = "https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.6917&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=7";
+function look(c){
+  if(c===0) return ["☀️","快晴"];
+  if(c<=2) return ["🌤️","晴れ"];
+  if(c===3) return ["☁️","くもり"];
+  if(c<=48) return ["🌫️","霧"];
+  if(c<=57) return ["🌦️","霧雨"];
+  if(c<=67) return ["🌧️","雨"];
+  if(c<=77) return ["❄️","雪"];
+  if(c<=82) return ["🌧️","にわか雨"];
+  if(c<=86) return ["🌨️","にわか雪"];
+  return ["⛈️","雷雨"];
+}
+const pct = v => v == null ? "–" : v + "%";
+async function load(){
+  try{
+    const res = await fetch(URL_);
+    if(!res.ok) throw new Error(res.status);
+    const {current:now, daily:d} = await res.json();
+    const [icon,label] = look(now.weather_code);
+    document.getElementById("today").innerHTML =
+      `<span class="icon">${icon}</span><span class="temp">${Math.round(now.temperature_2m)}°</span>
+       <div class="info">${label}<br>最高 <span class="hi">${Math.round(d.temperature_2m_max[0])}°</span> ／ 最低 <span class="lo">${Math.round(d.temperature_2m_min[0])}°</span><br>降水確率 ${pct(d.precipitation_probability_max[0])}</div>`;
+    document.getElementById("week").innerHTML = d.time.map((t,i)=>{
+      const day = new Date(t+"T00:00:00+09:00").toLocaleDateString("ja-JP",{weekday:"short",timeZone:"Asia/Tokyo"});
+      const [ic,lb] = look(d.weather_code[i]);
+      return `<li>${i===0?"今日":day}<b title="${lb}">${ic}</b><span class="hi">${Math.round(d.temperature_2m_max[i])}°</span><br><span class="lo">${Math.round(d.temperature_2m_min[i])}°</span><br><span class="pop">${pct(d.precipitation_probability_max[i])}</span></li>`;
+    }).join("");
+  }catch(e){
+    document.getElementById("today").textContent = "天気を取得できませんでした。ページを再読み込みしてください。";
+  }
+}
+load();
+setInterval(load, 30*60*1000);
+</script>
+</body>
+</html>
